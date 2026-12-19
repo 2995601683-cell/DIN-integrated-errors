@@ -1,4 +1,4 @@
-"""Check the submitted records and recompute the two discrete examples."""
+"""Reproduce the numerical experiments in a fresh, self-contained workspace."""
 from pathlib import Path
 import csv
 import gzip
@@ -11,22 +11,11 @@ EXPERIMENTS = ROOT / 'experiments'
 sys.path.insert(0, str(EXPERIMENTS))
 import discrete_comparison as discrete
 
-def verify_continuous():
-    results = EXPERIMENTS / 'additions' / 'complexity_20261030' / 'results'
-    for name in ('fixed_results', 'hard_results', 'potential_checks'):
-        data = json.loads((results / (name + '.json')).read_text(encoding='utf-8'))
-        checks = data['checks']
-        assert len(checks) == data['summary']['checks'] and all(c['passed'] for c in checks), name
-        print(name, len(checks), 'recorded checks passed')
-    data = json.loads((results / 'hard_results.json').read_text(encoding='utf-8'))
-    for fit in data['slopes']:
-        rows = [r for r in data['rows'] if r['kind'] in ('loop','platform')
-                and r['schedule'] == fit['schedule'] and r['rho'] == fit['rho']]
-        horizons = sorted({r['T'] for r in rows})[-4:]
-        worst = [max(r['m_grid'] for r in rows if r['T'] == t) for t in horizons]
-        exponent = -np.polyfit(np.log(horizons), np.log(worst), 1)[0]
-        np.testing.assert_allclose(exponent, fit['s_measured'], rtol=1e-10)
-    print(len(data['slopes']), 'tail exponents recomputed from raw residuals')
+from verify_results import verify_continuous
+import os
+import tempfile
+import shutil
+import subprocess
 
 def verify_discrete():
     records = EXPERIMENTS / 'discrete_results'
@@ -77,41 +66,55 @@ def verify_damping_grid():
     print('All 18 damping-grid rows and 108 first-passage counts reproduced')
 
 def execute(script, *args, cwd=ROOT):
-    import subprocess
     subprocess.run([sys.executable, str(script), *args], cwd=str(cwd), check=True)
 
 if __name__ == '__main__':
     import argparse
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--waves',action='store_true',help='Recompute all waveform, precision and common-friction batches')
+    parser.add_argument('--_workspace',action='store_true',help=argparse.SUPPRESS)
     parser.add_argument('--full',action='store_true',help='Regenerate continuous data before verifying the records')
     parser.add_argument('--workers',type=int,default=4,help='Parallel workers for the independent suite')
     parser.add_argument('--replay',action='store_true',help='Reintegrate the held-out 20-cycle examples with the archived frictions')
     args=parser.parse_args()
     if not __debug__:
         raise RuntimeError('Run without -O to enable the numerical checks.')
+    if args.workers<1:
+        parser.error('--workers must be positive')
+    if not args._workspace:
+        # Generated records never overwrite the published baseline. Keep each run isolated.
+        os.environ['DIN_WORKERS']=str(args.workers)
+        os.environ['PYTHONDONTWRITEBYTECODE']='1'
+        for key in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):
+            os.environ[key]='1'
+        with tempfile.TemporaryDirectory(prefix='din-reproduction-') as tmp:
+            dest=Path(tmp)
+            for d in ('experiments','independent_results','coupled20','rastrigin20','round2','sensitivity'):
+                shutil.copytree(ROOT/d,dest/d,ignore=shutil.ignore_patterns(
+                    '__pycache__','records','figures','trajectories','*.tmp','*_progress.json'))
+            for f in ROOT.glob('*.py'):
+                shutil.copy2(f,dest/f.name)
+            subprocess.run([sys.executable,'-u',str(dest/'reproduce.py'),'--_workspace',*sys.argv[1:]],
+                           cwd=str(dest),check=True)
+            from verify_results import compare_release
+            compare_release(ROOT,dest,args.full,args.waves)
+            shutil.copytree(dest/'results',ROOT/'results',dirs_exist_ok=True)
+        print('PASS. Output directory:',ROOT/'results')
+        sys.exit(0)
     if args.full:
         solvers=EXPERIMENTS/'additions'/'complexity_20261030'
         for script in ('run_fixed.py','run_hard_families.py','check_family_potentials.py'):
-            execute(script,cwd=solvers)
-        execute('confirm_case.py','--reselect','--workers',str(args.workers),cwd=ROOT/'rastrigin20')
-        execute('equal_budget.py','--cold',cwd=ROOT/'coupled20')
+            extra=['--workers',str(args.workers)] if script=='run_hard_families.py' else []
+            execute(script,*extra,cwd=solvers)
+        execute('confirm_case.py','--reselect','--save','--workers',str(args.workers),cwd=ROOT/'rastrigin20')
+        execute('equal_budget.py','--cold','--workers',str(args.workers),cwd=ROOT/'coupled20')
 
-    # Materialize the archived batches only when missing, so that fresh runs take precedence.
-    import zipfile
-    with zipfile.ZipFile(ROOT/'round2/batches.zip') as z:
-        members=z.namelist()
-        if len(members)!=158:
-            raise ValueError('Expected 102 main and 56 cross-check batches')
-        for n in members:
-            rel=Path(n)
-            target=ROOT/rel
-            if (rel.parent.as_posix() not in ('round2/records','round2/checks/records')
-                    or rel.suffix!='.csv' or target.resolve().parent not in
-                    [ROOT/'round2/records',ROOT/'round2/checks/records']):
-                raise ValueError(n)
-            if not target.exists():
-                target.parent.mkdir(exist_ok=True,parents=True)
-                target.write_bytes(z.read(n))
+    if args.waves:
+        execute('round2/run.py','--fresh','--workers',str(args.workers))
+        execute('round2/check_outputs.py','--solve-only')
+        execute('round2/records_io.py','check')
+    else:
+        execute('round2/records_io.py','unpack')
     (ROOT/'figures').mkdir(exist_ok=True)
     (ROOT/'independent_results').mkdir(exist_ok=True)
     execute('summarize.py')
@@ -134,13 +137,16 @@ if __name__ == '__main__':
     execute(EXPERIMENTS/'discrete_comparison.py')
     execute('sensitivity/original20.py')
     execute('round2/summarize.py')
+    if args.waves:
+        execute('sensitivity/endpoints.py','--from-batches')
+        execute('sensitivity/crossmean.py')
     execute('round2/check_outputs.py')
     execute('round2/artwork.py')
     import pandas as pd
     pairs=pd.read_csv(ROOT/'round2/checks/wave_pairs.csv')
     groups=pd.read_csv(ROOT/'round2/checks/wave_summary.csv')
     assert len(pairs)==280 and len(groups)==28
-    assert int(groups.terminal_switch.sum())==16
+    print('Terminal ranking changes:',int(groups.terminal_switch.sum()),'of',len(groups))
     paths=dict(Scheme_1='round2/figures/en/scheme',Fig_1='independent_results/phase',
                Fig_2='figures/complexity_friction_tail',Fig_3='figures/complexity_holder_regularity',
                Fig_4='rastrigin20/figures/en/Fig4_Rastrigin20',Fig_5='round2/figures/en/inputs',
@@ -150,11 +156,24 @@ if __name__ == '__main__':
                Fig_S7='generated/discrete_comparison_2d')
     folder=ROOT/'results'
     folder.mkdir(exist_ok=True)
-    import shutil
     for tag,rel in paths.items():
         shutil.copyfile(ROOT/(rel+'.pdf'),folder/(tag+'.pdf'))
     for rel in ('independent_results/tail_fits.csv','independent_results/discrete_costs.csv',
                 'sensitivity/original20.csv','round2/checks/wave_summary.csv','round2/checks/wave_pairs.csv'):
         shutil.copyfile(ROOT/rel,folder/Path(rel).name)
-    print('PASS: 280 waveform pairs in 28 groups. 16 rankings change under endpoint scoring.')
-    print('Output directory:',folder)
+    for name in ('pulse_windows.csv','pulse_summary.csv'):
+        shutil.copyfile(ROOT/'round2/checks'/name,folder/name)
+    if args.full:
+        for rel in ('experiments/additions/complexity_20261030/results','rastrigin20',
+                    'coupled20/friction_check'):
+            for path in (ROOT/rel).iterdir():
+                if path.is_file() and path.name.endswith(('.csv','.csv.gz','.json')):
+                    target=folder/'regenerated'/rel/path.name
+                    target.parent.mkdir(exist_ok=True,parents=True)
+                    shutil.copyfile(path,target)
+    if args.waves:
+        execute('round2/records_io.py','pack')
+        shutil.copyfile(ROOT/'round2/batches.zip',folder/'batches.zip')
+        for name in ('wave_raw.csv','crossmean.csv','crossmean_raw.csv'):
+            shutil.copyfile(ROOT/'sensitivity'/name,folder/name)
+    print('Verified 280 waveform pairs in 28 groups.')

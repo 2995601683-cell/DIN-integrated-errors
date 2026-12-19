@@ -1,4 +1,5 @@
 """Recompute the coupled-objective summaries from paired validation and test records."""
+import os
 from pathlib import Path
 import argparse
 from multiprocessing import Pool
@@ -36,7 +37,7 @@ def check(replay):
             jobs=[("rank_one","line20",100,r.channel,r.method,r.gamma,r.beta,
                    "fine" if label=="Fhalf" else "test",first)
                   for r in df.drop_duplicates(KEY+["gamma"]).itertuples()]
-            with Pool(4) as pool:
+            with Pool(int(os.environ.get('DIN_WORKERS','4'))) as pool:
                 actual=pd.DataFrame(row for rows in pool.map(run,jobs) for row in rows)
             keys=KEY+["gamma","seed"]
             a=actual.set_index(keys).sort_index(); b=df.set_index(keys).sort_index()

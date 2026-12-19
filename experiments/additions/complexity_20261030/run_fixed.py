@@ -1,9 +1,9 @@
-"""Fixed-objective continuous time / accuracy study; see PROTOCOL.txt."""
+"""Fixed-objective continuous time / accuracy study; see Supplementary Material 1."""
 from pathlib import Path
 import csv, hashlib, json, math, platform, time
 import numpy as np
 import scipy
-from scipy.integrate import solve_ivp, simpson
+from scipy.integrate import DOP853, solve_ivp, simpson
 from scipy.special import gamma as Gamma
 
 ROOT=Path(__file__).resolve().parent
@@ -26,6 +26,30 @@ def write_csv(path, rows):
     with path.open('w',newline='',encoding='utf-8') as f:
         writer=csv.DictWriter(f,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
 
+def source_digest(path):
+    return hashlib.sha256(Path(path).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+
+
+class StableDOP853(DOP853):
+    """Keep the embedded error norm finite when both estimators are tiny."""
+    def _estimate_error_norm(self, K, h, scale):
+        # Equivalent to SciPy 1.10's ||e5||^2 / sqrt(||e5||^2 + .01 ||e3||^2).
+        # hypot rescales internally, avoiding a subnormal square and a zero divisor.
+        e5 = math.hypot(*(K.T.dot(self.E5) / scale))
+        e3 = math.hypot(*(K.T.dot(self.E3) / scale))
+        if not math.isfinite(e5 + e3):
+            raise FloatingPointError("nonfinite local error estimate")
+        if not e5:
+            return 0.
+        return (e5 / math.hypot(e5, .1*e3)) * abs(h) * e5 / math.sqrt(len(scale))
+
+
+def checked_solution(sol):
+    if not sol.success or not np.isfinite(sol.y).all():
+        raise RuntimeError("integration failed or returned a nonfinite state: " + sol.message)
+    return sol
+
+
 def run_case(model,condition,p,rho,T,tight):
     a=1/7 if rho is None else min(1/7,(1+2*rho)/(9-2/p))
     s=4/7 if rho is None else min(4/7,4*(1+2*rho)/(9-2/p))
@@ -40,7 +64,7 @@ def run_case(model,condition,p,rho,T,tight):
         x,z,n=y[:2],y[2:4],y[4:6]
         g=gradient(x);error=amp*math.sin(math.pi*t/T)**2*direction
         h=-math.expm1(-gam*t)
-        mean=X0 if t==0 else X0+n/h
+        mean=X0 if t==0 else n/h
         gm=gradient(mean)
         if model=='force':
             dx=z-BETA*g;dz=-gam*z-delta*g+error
@@ -49,14 +73,17 @@ def run_case(model,condition,p,rho,T,tight):
             dx=z-BETA*(g+error);dz=-gam*z-delta*(g+error)
             work=-delta*np.dot(z,error)-BETA*delta*np.dot(g,error)
         diss=gam*np.dot(z,z)+BETA*delta*np.dot(g,g)
-        return np.r_[dx,dz,gam*(x-X0-n),h*h*np.linalg.norm(gm),diss,work]
-    sol=solve_ivp(rhs,(0,T),np.r_[X0,z0,np.zeros(5)],method='DOP853',
+        return np.r_[dx,dz,gam*(x-n),h*h*math.hypot(*gm),diss,work]
+    sol=solve_ivp(rhs,(0,T),np.r_[X0,z0,np.zeros(5)],method=StableDOP853,
                   rtol=rtol,atol=atol,dense_output=True,max_step=min(4,T/100))
+    checked_solution(sol)
     # Dense residual sampling is independent of the integrated residual state.
     times=np.unique(np.r_[np.linspace(0,T,max(8193,int(T*8)+1)),np.geomspace(1e-8,min(T,64),1001)])
     y=sol.sol(times);h=-np.expm1(-gam*times)
-    means=X0[:,None]+np.divide(y[4:6],h,out=np.zeros_like(y[4:6]),where=h>0)
-    norm=np.linalg.norm(gradient(means),axis=0)
+    # Integrate the numerator directly to avoid cancellation against X0 at late times.
+    means=np.divide(y[4:6],h,out=np.broadcast_to(X0[:,None],y[4:6].shape).copy(),where=h>0)
+    norm=np.hypot(*gradient(means))
+    if not np.isfinite(norm).all(): raise FloatingPointError("nonfinite sampled gradient")
     D=T-2*(-math.expm1(-gam*T))/gam+(-math.expm1(-2*gam*T))/(2*gam)
     A=float(sol.y[6,-1]/D); Aq=float(simpson(h*h*norm,x=times)/D)
     c0=2**(1/p-.5)*gam**(-(1-1/p))
@@ -111,8 +138,8 @@ def main():
     result=dict(rows=rows,checks=checks,slopes=slopes,summary=dict(integrations=len(rows),
       checks=len(checks),failed=sum(not c['passed'] for c in checks),elapsed_seconds=time.perf_counter()-start),
       versions=dict(python=platform.python_version(),numpy=np.__version__,scipy=scipy.__version__),
-      source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
-    (OUT/'fixed_results.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
+      source_sha256=source_digest(__file__))
+    (OUT/'fixed_results.json').write_text(json.dumps(result,indent=2,allow_nan=False),encoding='utf-8')
     write_csv(OUT/'fixed_results.csv',rows)
     write_csv(OUT/'fixed_slopes.csv',slopes)
     print(json.dumps(result['summary']),flush=True)

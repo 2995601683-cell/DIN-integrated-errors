@@ -5,7 +5,10 @@ for key in ("OPENBLAS_NUM_THREADS","MKL_NUM_THREADS","OMP_NUM_THREADS","NUMEXPR_
 from pathlib import Path
 import json
 import numpy as np
-from scipy.integrate._ivp.rk import DOP853
+from scipy.integrate import DOP853
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from input_budget import carrier_energy
 
 ROOT=Path(__file__).resolve().parent
 P=json.loads((ROOT/"protocol.json").read_text(encoding="utf-8-sig"))
@@ -42,7 +45,7 @@ def run(task):
         scale=.2*envelope/np.sqrt(T*3/8)
         if wave=='osc' or wave.startswith('line'):
             cycles=5 if wave=='osc' else int(wave[4:])
-            scale=scale*np.sqrt(2)*np.sin(2*np.pi*cycles*t/T)
+            scale=scale*np.sqrt((3/8)/carrier_energy(cycles))*np.sin(2*np.pi*cycles*t/T)
         return scale[...,None]*direction
     gf=method=="GF"
     def field(y,sig):

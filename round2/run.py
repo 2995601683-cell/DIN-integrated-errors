@@ -7,7 +7,8 @@ import sys, json, itertools, csv, argparse, traceback
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from scipy.integrate import quad
-from scipy.integrate._ivp.rk import DOP853
+from scipy.integrate import DOP853
+from pulse import ON, OFF, local_coordinates, best_in_window
 
 ROOT=Path(__file__).resolve().parent
 D=100
@@ -49,13 +50,20 @@ def solve(case, fresh=False):
     J=quad(lambda x:wave(x,w)**2,0,1,points=np.linspace(0,1,65),limit=600,epsabs=1e-14)[0]
     mult=target/np.sqrt(T*J)
     x0=np.array([np.random.default_rng(j).uniform(-3,3,D) for j in range(seed,seed+n)])
+    pulsed = w == 'pulse'
+    start, gradient, setup_calls = x0, grad, 0
+    if pulsed:
+        start, gradient, setup_calls = local_coordinates(obj,x0,grad,beta,g,T)
     def field(t,flat):
         x,z,v=flat.reshape(3,n,D);u=mult*wave(t/T,w)*direction
-        reported=grad(x)+(u if ch=='R' else 0)
+        reported=gradient(x)+(u if ch=='R' else 0)
         return np.stack([z-beta*reported,-g*z-(1-beta*g)*reported+(u if ch=='F' else 0),
-                         g*(x-x0-v)]).ravel()
-    initial=np.stack([x0,beta*grad(x0),np.zeros_like(x0)]).ravel()
-    solver=DOP853(field,0.,initial,float(T),rtol=rtol,atol=rtol/100,max_step=min(4,T/(4*int(w)) if w.isdigit() else T/160))
+                         g*(x-v) if pulsed else g*(x-x0-v)]).ravel()
+    initial=np.stack([start,beta*gradient(start),np.zeros_like(x0)]).ravel()
+    # Keep the absolute tolerance below the pre-pulse displacements.
+    atol=rtol*1e-20 if pulsed else rtol/100
+    max_step = (.5 if rtol>1e-11 else .25) if pulsed else min(4,T/(4*int(w)) if w.isdigit() else T/160)
+    solver=DOP853(field,0.,initial,float(T),rtol=rtol,atol=atol,max_step=max_step)
     breaks=[0.];starts=[];coef=[]
     while solver.status=='running':
         solver.step()
@@ -72,7 +80,11 @@ def solve(case, fresh=False):
         for k in range(6,-1,-1):
             v+=coef[j,k,idx];v*=y if k%2==0 else 1-y
         h=-np.expm1(-g*t)
-        return np.linalg.norm(grad(x0[idx]+(v+starts[j,idx])/np.where(h,h,1.)[:,None]),axis=-1)
+        mean=(v+starts[j,idx])/np.where(h,h,1.)[:,None]
+        if pulsed:
+            mean[h==0]=start[idx]
+            return np.linalg.norm(gradient(mean,idx),axis=-1)
+        return np.linalg.norm(grad(x0[idx]+mean),axis=-1)
     records=[]
     spacings = {'C': (.25, .125, .0625), 'check': (.0625,)}
     for dx in spacings.get(group, (.25,)):
@@ -89,10 +101,23 @@ def solve(case, fresh=False):
             tt=np.r_[0,(left+right)/2,T,ts[v.argmin()]]
             vv=norm(tt,i);k=vv.argmin()
             row=dict(group=group,obj=obj,ch=ch,wave=w,T=T,rho=rho,beta=beta,gamma=g,seed=seed+i,
-                rtol=rtol,atol=rtol/100,spacing=dx,rule=rule,norm=mult*np.sqrt(T*J),m=vv[k],
+                rtol=rtol,atol=atol,spacing=dx,rule=rule,norm=mult*np.sqrt(T*J),m=vv[k],
                 grid=v.min(),tmin=tt[k],steps=solver.nfev,accepted=len(breaks)-1)
             if group in ('A','check'):
                 row['end_m'] = norm(np.array([float(T)]),i)[0]
+            if pulsed:
+                row.update(setup_nfev=setup_calls, onset=ON*T, withdrawal=OFF*T,
+                           m_onset=norm(np.array([ON*T]),i)[0])
+                raw_t,raw_m=row['tmin'],row['m']
+                for label,lo,hi in [('pre',0.,ON*T),('active',ON*T,OFF*T),('post',OFF*T,T)]:
+                    m,t=best_in_window(norm,i,lo,hi,dx if rtol>1e-11 else dx/2)
+                    # Retain a better result from the original whole-interval search.
+                    # On an exact tie use the same sample time in both records.
+                    if lo<=raw_t<=hi and raw_m<=m:
+                        m,t=raw_m,raw_t
+                    row['m_'+label],row['t_'+label]=m,t
+                    if m < row['m']:
+                        row.update(m=m,tmin=t)
             records.append(row)
     with out.with_suffix('.tmp').open('w',newline='') as f:
         writer=csv.DictWriter(f,fieldnames=records[0]);writer.writeheader();writer.writerows(records)

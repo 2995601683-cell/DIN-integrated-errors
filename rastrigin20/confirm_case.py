@@ -6,7 +6,7 @@ from multiprocessing import Pool
 import numpy as np
 import pandas as pd
 
-def main(reselect,workers):
+def main(reselect,workers,save):
     frozen=pd.read_csv(ROOT/'choices.csv')
     with Pool(workers) as pool:
         if reselect:
@@ -31,10 +31,14 @@ def main(reselect,workers):
     np.testing.assert_allclose(actual.minimum,recorded.minimum,rtol=1e-5,atol=1e-15)
     frame=actual.minimum.unstack('method')
     wins=(frame.DIN<frame.HB).groupby(level='channel').sum()
+    if save:
+        if reselect:
+            val.sort_values(keys+['gamma']).to_csv(ROOT/'validation93.csv.gz',index=False)
+        actual.reset_index().to_csv(ROOT/'confirmation.csv',index=False)
     assert wins.to_dict()=={'F':10,'R':9}
     print('Confirmed 40 residuals on 10 paired starts per channel.')
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser();ap.add_argument('--reselect',action='store_true')
-    ap.add_argument('--workers',type=int,default=4);args=ap.parse_args()
-    main(args.reselect,args.workers)
+    ap.add_argument('--workers',type=int,default=4);ap.add_argument('--save',action='store_true',help='Write regenerated records in the working copy');args=ap.parse_args()
+    main(args.reselect,args.workers,args.save)

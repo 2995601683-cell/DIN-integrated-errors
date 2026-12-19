@@ -8,6 +8,8 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np,pandas as pd,itertools,sys,time
 from scipy.integrate import DOP853,simpson
 ROOT=Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT.parent))
+from input_budget import line_amplitude
 D=100
 d=np.cos(np.arange(1,D+1));d/=np.linalg.norm(d)
 def run(args):
@@ -17,8 +19,7 @@ def run(args):
     def grad(x):return ((2*x+20*np.pi*np.sin(2*np.pi*x))/(2+40*np.pi**2) if obj=='R' else .4*np.sin(x)+x.mean(axis=-1,keepdims=True)-.03)
     def hessv(x,v):return ((2+40*np.pi**2*np.cos(2*np.pi*x))/(2+40*np.pi**2)*v if obj=='R' else .4*np.cos(x)*v+v.mean())
     x0=np.random.default_rng(j).uniform(-3,3,D)
-    # For integer n>=2, integral_0^1 sin(pi*u)^4 sin(2*pi*n*u)^2 du = 3/16.
-    amp=.2*T**(-rho)/np.sqrt(3*T/16)
+    amp=line_amplitude(n,T,.2*T**(-rho))
     fr=2*np.pi*n/T
     def field(t,flat):
         x,v,yb,ya=flat.reshape(4,D)
@@ -57,7 +58,7 @@ def run(args):
 
 if __name__=='__main__':
     jobs=[(o,c,256,20,0,j,k) for o in 'CR' for c in 'FR' for j in (list(range(1700,1710))+list(range(1800,1810)) if o=='C' else range(1400,1410)) for k in (0,1)]
-    with ProcessPoolExecutor(6) as pool:ans=[r for result in pool.map(run,jobs) for r in result]
+    with ProcessPoolExecutor(int(os.environ.get('DIN_WORKERS','4'))) as pool:ans=[r for result in pool.map(run,jobs) for r in result]
     df=pd.DataFrame(ans,columns='obj ch T n rho seed dyn out gamma rate m tmin end rms_half grid'.split())
     df.to_csv(ROOT/'crossmean_raw.csv',index=False)
     keys=['obj','ch','seed']

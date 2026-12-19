@@ -65,8 +65,8 @@ for lang in (['en','zh'] if requested=='both' else [requested]):
         fig,axs=plt.subplots(2,2,figsize=(7.1,height),sharex=True,sharey=True)
         fig.subplots_adjust(top=.837 if endpoints else .940,bottom=.125 if endpoints else .12,
                             left=.084,right=.99,hspace=.35 if endpoints else .31,wspace=.175)
-        ticks=[.001,.01,.1,1,10] if endpoints else [.01,.1,1,10]
-        limits=(.0002,40) if endpoints else (.006,40)
+        ticks=[1e-7,1e-5,1e-3,.1,1,10]
+        limits=(2e-8,40)
         markers=[('m','D',blue,-.11 if endpoints else 0,
                   say(r'Best up to the horizon $m_T$','全程最小残差'))]
         if endpoints:
@@ -78,7 +78,7 @@ for lang in (['en','zh'] if requested=='both' else [requested]):
                 a.set_title(heading(r,j),loc='left',fontsize=9,pad=4)
                 dat=table[(table.obj==o)&(table.ch==ch)]
                 a.set_xscale('log');a.set_xlim(*limits);a.set_ylim(len(waves)-.5,-.5)
-                a.set_xticks(ticks,[f'{x:g}' for x in ticks])
+                a.set_xticks(ticks,[r'$10^{-7}$',r'$10^{-5}$',r'$10^{-3}$','0.1','1','10'])
                 a.set_yticks(range(len(waves)),waves[:5]+[say('Pulse','脉冲'),say('Mix','混合')])
                 a.tick_params(axis='both',labelsize=8,length=2,pad=3)
                 a.tick_params(axis='y',labelleft=True,length=0);a.minorticks_off()
