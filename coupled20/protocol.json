@@ -1,0 +1,11 @@
+{
+  "T": 256,
+  "p": 2,
+  "M": 0.2,
+  "rho": 0,
+  "objective": "rank-one coupled",
+  "dimensions": [
+    100
+  ],
+  "wave": "single fixed direction"
+}

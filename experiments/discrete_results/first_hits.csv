@@ -1,0 +1,7 @@
+dimension,method,first_objective,first_distance_to_origin,first_current_gradient,first_min_average_gradient,min_last_coordinate_in_path_panel
+1,GD,59,97,103,107,5.989419795214387e-05
+1,HB,47,90,90,98,-0.20722143382816877
+1,DIN,36,74,80,77,-0.14309863850947876
+2,GD,1423,2534,2672,2682,1.8381029987622558e-91
+2,HB,257,444,540,489,-2.5258095072201985
+2,DIN,118,342,379,392,-0.25704416425033966

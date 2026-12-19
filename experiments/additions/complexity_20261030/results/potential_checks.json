@@ -1,0 +1,280 @@
+{
+  "checks": [
+    {
+      "check": "value_initialization",
+      "kind": "loop",
+      "T": 256.0,
+      "nu": 1.0,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 256.0,
+      "point": [
+        0.2,
+        0.1
+      ],
+      "coordinate": 0,
+      "value": 4.483687279946886e-13,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 256.0,
+      "point": [
+        0.2,
+        0.1
+      ],
+      "coordinate": 1,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 256.0,
+      "point": [
+        0.61,
+        0.05
+      ],
+      "coordinate": 0,
+      "value": 3.5581516065338677e-09,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 256.0,
+      "point": [
+        0.61,
+        0.05
+      ],
+      "coordinate": 1,
+      "value": 2.384691627775957e-10,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 256.0,
+      "point": [
+        0.75,
+        0.1
+      ],
+      "coordinate": 0,
+      "value": 1.042512139451105e-08,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 256.0,
+      "point": [
+        0.75,
+        0.1
+      ],
+      "coordinate": 1,
+      "value": 3.9549056904859496e-10,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 256.0,
+      "point": [
+        1.0,
+        0.0
+      ],
+      "coordinate": 0,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 256.0,
+      "point": [
+        1.0,
+        0.0
+      ],
+      "coordinate": 1,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "guard_gradient_difference",
+      "kind": "loop",
+      "T": 256.0,
+      "nu": 1.0,
+      "value": 4.689264451250948e-11,
+      "passed": true
+    },
+    {
+      "check": "value_initialization",
+      "kind": "loop",
+      "T": 1048576,
+      "nu": 1.0,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 1048576,
+      "point": [
+        0.2,
+        0.1
+      ],
+      "coordinate": 0,
+      "value": 2.2342952462199764e-12,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 1048576,
+      "point": [
+        0.2,
+        0.1
+      ],
+      "coordinate": 1,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 1048576,
+      "point": [
+        0.61,
+        0.05
+      ],
+      "coordinate": 0,
+      "value": 3.5662535511329674e-09,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 1048576,
+      "point": [
+        0.61,
+        0.05
+      ],
+      "coordinate": 1,
+      "value": 2.3829651348237745e-10,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 1048576,
+      "point": [
+        0.75,
+        0.1
+      ],
+      "coordinate": 0,
+      "value": 1.042670660416137e-08,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 1048576,
+      "point": [
+        0.75,
+        0.1
+      ],
+      "coordinate": 1,
+      "value": 3.9538318983211953e-10,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 1048576,
+      "point": [
+        1.0,
+        0.0
+      ],
+      "coordinate": 0,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "core_gradient_difference",
+      "kind": "loop",
+      "T": 1048576,
+      "point": [
+        1.0,
+        0.0
+      ],
+      "coordinate": 1,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "guard_gradient_difference",
+      "kind": "loop",
+      "T": 1048576,
+      "nu": 1.0,
+      "value": 4.736569576030757e-11,
+      "passed": true
+    },
+    {
+      "check": "value_initialization",
+      "kind": "unforced",
+      "T": 256.0,
+      "nu": 0.0,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "guard_gradient_difference",
+      "kind": "unforced",
+      "T": 256.0,
+      "nu": 0.0,
+      "value": 4.70323429589128e-11,
+      "passed": true
+    },
+    {
+      "check": "value_initialization",
+      "kind": "unforced",
+      "T": 1048576,
+      "nu": 0.5,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "guard_gradient_difference",
+      "kind": "unforced",
+      "T": 1048576,
+      "nu": 0.5,
+      "value": 4.9971449095737463e-11,
+      "passed": true
+    },
+    {
+      "check": "value_initialization",
+      "kind": "unforced",
+      "T": 1048576,
+      "nu": 1.0,
+      "value": 0.0,
+      "passed": true
+    },
+    {
+      "check": "guard_gradient_difference",
+      "kind": "unforced",
+      "T": 1048576,
+      "nu": 1.0,
+      "value": 4.7213866329132626e-11,
+      "passed": true
+    }
+  ],
+  "summary": {
+    "checks": 26,
+    "failed": 0
+  }
+}

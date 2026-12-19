@@ -1,0 +1,5 @@
+problem,wave,dim,channel,method,gamma,beta,minimum
+rank_one,line20,100,F,DIN,0.275,0.4,1.1161648313319553e-08
+rank_one,line20,100,F,HB,0.345,0.0,4.933195382107208e-09
+rank_one,line20,100,R,DIN,0.275,0.4,6.261816857300791e-09
+rank_one,line20,100,R,HB,0.345,0.0,2.4975148820675923e-09

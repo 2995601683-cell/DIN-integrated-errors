@@ -1,0 +1,5 @@
+problem,wave,dim,channel,method,gamma,beta,minimum
+rastrigin,line20,100,F,DIN,0.42,0.4,1.0392276315895255e-09
+rastrigin,line20,100,F,HB,0.525,0.0,1.3077831818501848e-09
+rastrigin,line20,100,R,DIN,0.415,0.4,1.1495482658757051e-09
+rastrigin,line20,100,R,HB,0.525,0.0,1.286627657065093e-09
