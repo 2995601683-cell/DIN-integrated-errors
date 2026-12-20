@@ -5,7 +5,6 @@ import numpy as np
 import pandas as pd
 
 from run import ROOT, cases
-from pulse import ON, OFF
 
 
 def experiments():
@@ -17,7 +16,7 @@ def experiments():
 
 def expected_batches():
     items={folder+'/case_'+'_'.join(map(str,c))+'.csv':c for folder,c in experiments()}
-    if len(items)!=158:
+    if len(items)!=126:
         raise ValueError('Unexpected number of batches')
     return items
 
@@ -25,7 +24,7 @@ def expected_batches():
 def validate(frame, case):
     group,obj,ch,wave,T,rho,beta,g,seed,n,rtol,rule=case
     metadata=dict(group=group,obj=obj,ch=ch,wave=wave,T=T,rho=rho,beta=beta,gamma=g,rtol=rtol,
-                  rule=rule,atol=rtol*1e-20 if wave=='pulse' else rtol/100)
+                  rule=rule,atol=rtol/100)
     for col,v in metadata.items():
         if not (frame[col]==v).all():
             raise ValueError(('metadata mismatch',case,col))
@@ -38,25 +37,6 @@ def validate(frame, case):
         cols.append('end_m')
         if not ((frame.end_m>0)&(frame.m<=frame.end_m*(1+1e-10))).all():
             raise ValueError(('invalid terminal result', case))
-    if wave=='pulse':
-        cols.extend(['m_onset','onset','withdrawal'])
-        if not ((frame.onset==T*ON)&(frame.withdrawal==T*OFF)).all():
-            raise ValueError(('bad pulse support',case))
-        for k,lo,hi in [('pre',0.,ON*T),('active',ON*T,OFF*T),('post',OFF*T,T)]:
-            cols.extend(['m_'+k,'t_'+k])
-            if not frame['t_'+k].between(lo,hi).all():
-                raise ValueError(('invalid time window',case,k))
-        np.testing.assert_allclose(frame.m,frame[['m_pre','m_active','m_post']].min(axis=1),
-                                   rtol=1e-12,atol=0)
-        location=np.zeros(len(frame),dtype=bool)
-        for tag in ('pre','active','post'):
-            location |= ((frame['m_'+tag]==frame.m)&(frame['t_'+tag]==frame.tmin)).to_numpy()
-        if not location.all():
-            raise ValueError(('minimum and its reported time disagree',case))
-        if not ((frame.m_post<=frame.end_m*(1+1e-10)) &
-                (frame.m_pre<=frame.m_onset*(1+1e-10)) &
-                (frame.m_active<=frame.m_onset*(1+1e-10))).all():
-            raise ValueError(('window misses a boundary',case))
     if (not np.isfinite(frame[cols]).all().all() or not frame.tmin.between(0,T).all()
             or not ((frame.m>0)&(frame.m<=frame.grid*(1+1e-10))).all()):
         raise ValueError(('invalid residuals',case))
@@ -113,4 +93,4 @@ if __name__=='__main__':
     parser.add_argument('action',choices=('unpack','pack','check'))
     action=parser.parse_args().action
     {'unpack':unpack,'pack':pack,'check':validate_files}[action]()
-    print('Validated all 158 batches against the prescribed cases.')
+    print('Validated all 126 batches against the prescribed cases.')

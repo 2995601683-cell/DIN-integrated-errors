@@ -31,7 +31,7 @@ Use the same environment for every command below. On Windows, replace `python` w
 
 `python reproduce.py` starts with an empty temporary workspace and validates every CSV batch from `round2/batches.zip`. It recomputes the discrete trajectories and threshold crossings, refits the last four horizons of the constructed instances, checks the friction choices and summarizes the stored continuous trajectories. It regenerates the figures from the underlying data.
 
-The `results` directory should contain Scheme 1, Figures 1–5 and S1–S7 in PDF, plus five comparison tables and the two pulse tables described below. The last check covers 280 paired ratios in 28 groups. In 16 groups, substituting the endpoint for the minimum changes which method has the smaller median paired ratio. The console prints a PASS message after the checks.
+The `results` directory contains Scheme 1, Figures 1–5 and S1–S7 in PDF plus five CSV tables. The cycle-count comparison includes two objectives, two input channels and five cycle counts. Ten matched starting points per combination give 200 pairs in 20 groups. The default run prints PASS after all checks succeed.
 
 | Material | Source and interpretation |
 | --- | --- |
@@ -60,9 +60,9 @@ python reproduce.py --waves --workers 4
 - The default path recomputes the 182 upper bounds from parameters and initial conditions, checks both JSON and CSV records, tests the 455 constructed cases and 12 ODE audits, and fits 16 slopes. Stored pass flags alone cannot certify the records.
 - `--replay` reintegrates the held-out 20-cycle comparisons with the archived friction choices, including the coupled half-step check.
 - `--full` also rebuilds the fixed and constructed families, the friction search and the 20-cycle test runs. It plots the regenerated records. Their copies are in `results/regenerated/`.
-- `--waves` runs 102 batches (56 waveform, 36 resolution and 10 common-friction batches) and 56 independent tighter integrations. It also recalculates the cross-readout sensitivity. The terminal gradient is evaluated in the same solve as the minimum for each trajectory. All 158 batches and the readout records are exported. Combine `--full --waves` to run both suites.
+- `--waves` runs 86 batches (40 cycle-count, 36 resolution and 10 common-friction batches) and 40 independent tighter integrations. It also recalculates the cross-readout sensitivity. The terminal gradient is evaluated in the same solve as the minimum for each trajectory. All 126 batches and the readout records are exported. Combine `--full --waves` to run both suites.
 
-Each batch uses ten initial points. The nine resolution settings use three trajectories per method and start, one per ODE tolerance and three search spacings per trajectory. The archive contains 2,300 rows. The `steps` column counts right-hand-side calls and `accepted` counts accepted integration steps. The pulse also reports preliminary calls as `setup_nfev`. Numerical checks compare the actual keys and rankings for each group. The reported 16 reversals are a regression reference.
+Each batch uses ten initial points. The nine resolution settings use three trajectories per method and start, one per ODE tolerance and three search spacings per trajectory. The archive contains 1,980 rows. The `steps` column counts right-hand-side calls and `accepted` counts accepted integration steps. Numerical checks compare the actual keys and rankings for each group. The reported 15 reversals are a regression reference.
 
 ## Rates and the averaging rule
 
@@ -72,14 +72,12 @@ The 20-cycle test uses the validation medians, with 93 candidates per method. Th
 
 Both methods use their selected friction as the rate of the exponential average. The common-rate comparison in `sensitivity/crossmean.csv` separates the trajectory and readout effects. The ranking depends on that choice. These trials measure particular start sets and inputs. The worst-case bounds follow from the analytical arguments in the paper.
 
-## Pulse windows and precision
+## Cycle counts and precision
 
-For the compact pulse the input is nonzero only between 0.45T and 0.75T. At T = 256 the boundaries are 115.2 and 192. `pulse_windows.csv` contains one record per objective, channel, start and method. The fields `m_pre`, `m_active` and `m_post` are minima over the closed intervals separated by these two boundaries. The corresponding times start with `t_`. The `stage` label assigns the first boundary to the prefix and the last boundary to the post-pulse window. `m` is the minimum over the entire horizon, and `end_m` is the endpoint. `pulse_summary.csv` takes the median of the ten paired DIN/HB ratios for each metric. The two tables are in `round2/checks/` and are reproduced in `results/`.
+Figures 5 and S5 use 1, 5, 10, 20 and 40 cycles of a squared-sine-windowed sinusoid over the same horizon T = 256. We keep each method's friction at the value selected at 20 cycles. The direction and L² norm (0.2) are the same for all five signals. On the unit interval the squared signal shape integrates to 5/32 for one cycle and 3/16 for each of the four other counts. We normalize by quadrature and check the norm independently with Simpson's rule.
 
-On Rastrigin the DIN minimum is reached very close to pulse onset. The full-horizon minimum cannot measure recovery time. For the external force and the reported-gradient error, the post-pulse median ratios are 0.00443 and 0.00569, respectively. Keep these separate from the full-horizon values in Figure 5.
+Each table entry is the median of ten within-start DIN/HB ratios. For the minimum over the horizon the ratio is below one in 18 of the 20 groups. For the terminal residual it is below one in three groups. The ordering changes in 15 groups. The two outputs are computed from the same trajectories.
 
-For both methods an unforced prefix identifies the stationary branch. The pulse solve restarts at time zero, integrates displacement from this equilibrium and uses a sine difference identity to evaluate the gradient without subtracting order-one quantities at late times. The main and verification solves use relative tolerances 1e-10 and 1e-12, absolute tolerances 1e-30 and 1e-32, and maximum steps 0.5 and 0.25. The whole-interval grids use spacings 1/4 and 1/16. Each window also has a local search, refined to 1/256 and 1/512 in the first and last two time units, respectively for the two solves. Tests compare all five pulse metrics under both resolutions. In the fixed-objective study the filter integrates its numerator directly and scaled norms avoid late-time underflow. Small residuals are numerical estimates.
-
-The inputs use a budget of 0.2 at rho = 0. For a sine carrier under the squared-sine window, the squared shape integrates to 5/32 at one cycle and 3/16 at integral counts of two or more over the unit interval. The seven waveform integrations use numerical quadrature and an independent Simpson check.
+DOP853 uses relative and absolute tolerances of 1e-10 and 1e-12 with a search spacing of 1/4. The independent check uses 1e-12 and 1e-14 with a spacing of 1/16. Each search refines sampled local minima and both endpoint cells. In the fixed-objective study the filter integrates its numerator directly and scaled norms avoid late-time underflow.
 
 Solver hashes refer to UTF-8 source with LF line endings. The recorded maximum deviations in the article describe the archived run. Cross-platform validation uses tolerances for trajectory differences, budget discrepancies, and minimum-search accuracy. Check `verify_results.py` and `round2/check_outputs.py` for the individual tests.

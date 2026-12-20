@@ -30,24 +30,23 @@ def validate_sources(base,original):
         raise ValueError('Inconsistent waveform keys')
     for col in ['m','end_m','tmin','gamma','norm']:
         np.testing.assert_allclose(left[col],right[col],rtol=1e-10,atol=0,equal_nan=False)
-    for col in ['m_pre','m_active','m_post','m_onset','t_pre','t_active','t_post']:
-        x,y=[a.xs('pulse',level='wave')[col] for a in (left,right)]
-        np.testing.assert_allclose(x,y,rtol=1e-10,atol=0,equal_nan=False)
 
 
 def waveform_ratios(df):
     pair = df.pivot(index=['obj','ch','wave','seed'],columns='beta',values=['m','end_m'])
-    assert len(pair)==280 and np.isfinite(pair).all().all() and (pair>0).all().all()
+    assert len(pair)==200 and np.isfinite(pair).all().all() and (pair>0).all().all()
     ratios = pd.DataFrame({metric:pair[metric][.4]/pair[metric][0.] for metric in ('m','end_m')})
     return ratios
 
 def validate_rankings(summary,out):
+    if ((summary.end_m<1)!=(summary.end_m_tight<1)).any():
+        raise ValueError('Tighter tolerances changed an endpoint ranking')
     if summary.change.any() or (out.terminal_switch!=out.terminal_switch_tight).any():
         raise ValueError('Tighter tolerances changed a paired or group ranking')
     for key in ('m','end_m'):
         if ((out[key]<1)!=(out[key+'_tight']<1)).any():
             raise ValueError('Unstable ordering for '+key)
-    if len(summary)!=280 or len(out)!=28:
+    if len(summary)!=200 or len(out)!=20:
         raise ValueError('Incomplete set of comparisons')
 
 
@@ -70,23 +69,9 @@ def audit():
     out['terminal_switch_tight'] = (out.m_tight<1) != (out.end_m_tight<1)
     validate_rankings(summary,out)
     out.to_csv(checks/'wave_summary.csv')
-    pulse=original[original.wave=='pulse'].copy()
-    pulse['stage']=np.select([pulse.tmin<=pulse.onset,pulse.tmin>=pulse.withdrawal],
-                            ['pre','post'],default='active')
-    pulse.sort_values(['obj','ch','wave','seed','beta']).to_csv(checks/'pulse_windows.csv',index=False)
-    def pulse_pairs(frame):
-        cols=['m','m_pre','m_active','m_post','end_m']
-        pair=frame[frame.wave=='pulse'].pivot(index=['obj','ch','seed'],columns='beta',values=cols)
-        return pd.DataFrame({k:pair[k][.4]/pair[k][0.] for k in cols})
-    pulse_main,pulse_tight=pulse_pairs(original),pulse_pairs(new)
-    if not pulse_main.index.equals(pulse_tight.index):
-        raise ValueError('Mismatched pulse keys')
-    np.testing.assert_allclose(pulse_main,pulse_tight,rtol=5e-4,atol=0,equal_nan=False)
-    pulse_main.groupby(level=[0,1]).median().to_csv(checks/'pulse_summary.csv')
     print('Changes among pairs and median rankings:',summary.change.sum(),((out.m<1)!=(out.m_tight<1)).sum())
     print('Changes on terminal scoring:',out.terminal_switch.sum(),out.terminal_switch_tight.sum())
-    print(out.xs('pulse',level='wave'))
-    print('Max. relative shift by shape:',(out.m_tight/out.m-1).abs().groupby(level='wave').max())
+    print('Max. relative shift by cycle count:',(out.m_tight/out.m-1).abs().groupby(level='wave').max())
 if __name__ == '__main__':
     if '--run' in sys.argv or '--solve-only' in sys.argv:
         (checks/'records').mkdir(parents=True,exist_ok=True)

@@ -6,7 +6,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
 from matplotlib.patches import FancyBboxPatch
-from run import ROOT
+from run import ROOT, CYCLES
 
 colors=['#00678c','#ad5028','#397143','#865592','#7a6426']
 blue,red=colors[:2]
@@ -54,19 +54,19 @@ for lang in (['en','zh'] if requested=='both' else [requested]):
     # Figure 5 uses the within-horizon minimum. Supplementary Fig. S5
     # compares that statistic with the endpoint on exactly the same runs.
     table=pd.read_csv(ROOT/'checks/wave_pairs.csv',dtype={'wave':str})
-    waves=['1','5','10','20','40','pulse','fourier']
+    waves=list(CYCLES)
     panels=['Rastrigin',say('Coupled','耦合目标')]
     channels=[say('force','外力'),say('gradient report','梯度报告误差')]
     def heading(r,j):
         return '('+'abcd'[r*2+j]+') '+panels[j]+'  /  '+channels[r]
-    assert len(table)==280 and not table.duplicated(['obj','ch','wave','seed']).any()
+    assert len(table)==200 and set(table.wave)==set(waves) and not table.duplicated(['obj','ch','wave','seed']).any()
     for endpoints in (False,True):
-        height=3.90 if endpoints else 3.65
+        height=3.50 if endpoints else 3.18
         fig,axs=plt.subplots(2,2,figsize=(7.1,height),sharex=True,sharey=True)
-        fig.subplots_adjust(top=.837 if endpoints else .940,bottom=.125 if endpoints else .12,
-                            left=.084,right=.99,hspace=.35 if endpoints else .31,wspace=.175)
-        ticks=[1e-7,1e-5,1e-3,.1,1,10]
-        limits=(2e-8,40)
+        fig.subplots_adjust(top=.813 if endpoints else .930,bottom=.142 if endpoints else .14,
+                            left=.079,right=.987,hspace=.39 if endpoints else .37,wspace=.155)
+        ticks=[.25,.5,1,2,5,10,20]
+        limits=(.20,28)
         markers=[('m','D',blue,-.11 if endpoints else 0,
                   say(r'Best up to the horizon $m_T$','全程最小残差'))]
         if endpoints:
@@ -78,13 +78,12 @@ for lang in (['en','zh'] if requested=='both' else [requested]):
                 a.set_title(heading(r,j),loc='left',fontsize=9,pad=4)
                 dat=table[(table.obj==o)&(table.ch==ch)]
                 a.set_xscale('log');a.set_xlim(*limits);a.set_ylim(len(waves)-.5,-.5)
-                a.set_xticks(ticks,[r'$10^{-7}$',r'$10^{-5}$',r'$10^{-3}$','0.1','1','10'])
-                a.set_yticks(range(len(waves)),waves[:5]+[say('Pulse','脉冲'),say('Mix','混合')])
+                a.set_xticks(ticks,[f'{v:g}' for v in ticks])
+                a.set_yticks(range(len(waves)),waves)
                 a.tick_params(axis='both',labelsize=8,length=2,pad=3)
                 a.tick_params(axis='y',labelleft=True,length=0);a.minorticks_off()
                 a.set_axisbelow(True);a.grid(axis='x',color='.91',lw=.45)
                 a.axvline(1,color='.3',ls='--',lw=.8,zorder=1)
-                a.axhline(4.5,lw=.4,color='.8')
                 for k,wave in enumerate(waves):
                     d=dat.loc[dat.wave==wave]
                     assert sorted(d.seed)==list(range(2400,2410))
@@ -102,5 +101,7 @@ for lang in (['en','zh'] if requested=='both' else [requested]):
             title=say('Paired residual ratio (DIN / HB)','配对残差比（DIN / HB）')
         else:
             title=say(r'Paired ratio $m_T^{\mathrm{DIN}} / m_T^{\mathrm{HB}}$','全程最小残差的配对比（DIN / HB）')
+        fig.text(.011,.49 if endpoints else .535,say('Cycles','振荡次数'),
+                 ha='center',va='center',rotation=90)
         fig.text(.53,.004,title,ha='center')
         save(fig,'outputs' if endpoints else 'inputs')

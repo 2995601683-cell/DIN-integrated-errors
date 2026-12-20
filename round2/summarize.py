@@ -3,12 +3,12 @@ import numpy as np
 import pandas as pd
 from scipy.integrate import quad
 from scipy.stats import binom
-from run import cases, wave, ROOT
+from run import cases, wave, ROOT, CYCLES
 
 dest=ROOT/'summaries';dest.mkdir(exist_ok=True)
 raw=pd.concat([pd.read_csv(f) for f in sorted((ROOT/'records').glob('case_*.csv'))],ignore_index=True)
 assert len(list((ROOT/'records').glob('case_*.csv')))==len(list(cases())) and not list((ROOT/'records').glob('FAIL*'))
-assert len(raw)==1740 and np.isfinite(raw[['m','grid','tmin','norm']]).all().all()
+assert len(raw)==1580 and np.isfinite(raw[['m','grid','tmin','norm']]).all().all()
 assert np.max(np.abs(raw.norm-.2*raw['T']**(-raw.rho)))<1e-14
 assert (raw.m<=raw.grid+1e-14).all()
 def record(name,rows):
@@ -81,7 +81,7 @@ print('p slope',np.polyfit(np.log(L['T'].tail(4)),np.log(L.grad_core.tail(4)),1)
 
 from scipy.integrate import simpson
 norm_rows=[]
-for w in ['1','5','10','20','40','pulse','fourier']:
+for w in CYCLES:
     grid=np.linspace(0,1,32769); y=np.array([wave(t,w) for t in grid])
     J=quad(lambda t:wave(t,w)**2,0,1,points=np.linspace(0,1,65),limit=600)[0]
     norm_rows.append((w,np.sqrt(simpson(y*y,x=grid)/J)))

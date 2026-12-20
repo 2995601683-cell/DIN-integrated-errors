@@ -13,7 +13,7 @@ from verify_results import BASE, ROOT, fixed_checks, hard_checks, verify_continu
 sys.path.insert(0,str(ROOT/'round2'))
 from records_io import read, expected_batches
 from check_outputs import validate_sources, validate_rankings
-from pulse import best_in_window
+from run import CYCLES, cases
 sys.path.insert(0,str(BASE))
 from run_hard_families import Family
 
@@ -86,22 +86,30 @@ class ReproductionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_rankings(pairs,out)
 
-    def test_pulse_window(self):
-        def norm(t,i):
-            return np.minimum((t-115.74)**2+1e-7,(t-116.155)**2+1e-8)
-        m,t=best_in_window(norm,0,115.2,192.,.25)
-        self.assertAlmostEqual(t,116.155,places=7)
-        self.assertAlmostEqual(m,1e-8,places=12)
+    def test_cycle_design(self):
+        self.assertEqual(CYCLES, ('1','5','10','20','40'))
+        design = {(o,ch,w,beta) for group,o,ch,w,_,_,beta,*_rest in cases() if group=='A'}
+        expected = {(o,ch,w,beta) for o in 'RC' for ch in 'FR' for w in CYCLES for beta in (0,.4)}
+        self.assertEqual(design,expected)
+        folder=ROOT/'round2/checks'
+        pairs=pd.read_csv(folder/'wave_pairs.csv',dtype={'wave':str})
+        keys=['obj','ch','wave','seed']
+        self.assertFalse(pairs.duplicated(keys).any())
+        self.assertEqual(set(map(tuple,pairs[keys].values)),
+                         {(o,ch,w,seed) for o in 'RC' for ch in 'FR'
+                          for w in CYCLES for seed in range(2400,2410)})
+        medians=pairs.groupby(keys[:3])[['m','end_m']].median()
+        self.assertEqual(int((medians.m<1).sum()),18)
+        self.assertEqual(int((medians.end_m<1).sum()),3)
+        self.assertEqual(int(((medians.m<1)!=(medians.end_m<1)).sum()),15)
 
-    def test_batch_members_and_windows(self):
+    def test_batch_members_and_counts(self):
         with zipfile.ZipFile(ROOT/'round2/batches.zip') as z:
             cases=expected_batches()
             self.assertCountEqual(z.namelist(),list(cases))
-            for name,case in cases.items():
-                frame=read(z.read(name),case)
-                if case[3]=='pulse':
-                    self.assertTrue(frame['t_post'].between(192.,256.).all())
-                    self.assertTrue((frame.m_post>=frame.m).all())
+            self.assertEqual(len(cases),126)
+            count=sum(len(read(z.read(name),case)) for name,case in cases.items())
+            self.assertEqual(count,1980)
 
 
 if __name__=='__main__':

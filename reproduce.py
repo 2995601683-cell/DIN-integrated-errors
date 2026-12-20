@@ -145,7 +145,7 @@ if __name__ == '__main__':
     import pandas as pd
     pairs=pd.read_csv(ROOT/'round2/checks/wave_pairs.csv')
     groups=pd.read_csv(ROOT/'round2/checks/wave_summary.csv')
-    assert len(pairs)==280 and len(groups)==28
+    assert len(pairs)==200 and len(groups)==20
     print('Terminal ranking changes:',int(groups.terminal_switch.sum()),'of',len(groups))
     paths=dict(Scheme_1='round2/figures/en/scheme',Fig_1='independent_results/phase',
                Fig_2='figures/complexity_friction_tail',Fig_3='figures/complexity_holder_regularity',
@@ -161,8 +161,6 @@ if __name__ == '__main__':
     for rel in ('independent_results/tail_fits.csv','independent_results/discrete_costs.csv',
                 'sensitivity/original20.csv','round2/checks/wave_summary.csv','round2/checks/wave_pairs.csv'):
         shutil.copyfile(ROOT/rel,folder/Path(rel).name)
-    for name in ('pulse_windows.csv','pulse_summary.csv'):
-        shutil.copyfile(ROOT/'round2/checks'/name,folder/name)
     if args.full:
         for rel in ('experiments/additions/complexity_20261030/results','rastrigin20',
                     'coupled20/friction_check'):
@@ -176,4 +174,4 @@ if __name__ == '__main__':
         shutil.copyfile(ROOT/'round2/batches.zip',folder/'batches.zip')
         for name in ('wave_raw.csv','crossmean.csv','crossmean_raw.csv'):
             shutil.copyfile(ROOT/'sensitivity'/name,folder/name)
-    print('Verified 280 waveform pairs in 28 groups.')
+    print('Verified 200 paired comparisons in 20 groups across five cycle counts.')

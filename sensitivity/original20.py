@@ -14,5 +14,3 @@ m['tDIN']=h.tmin.DIN;m['tHB']=h.tmin.HB
 print(m.groupby(level=[0,1]).median().to_string())
 print(m.lt(1).groupby(level=[0,1]).sum())
 m.to_csv(p/'original20.csv')
-w=pd.read_csv(p/'wave_metrics.csv')
-print('flips',w.flip.sum(),'of',len(w)); print(w[w.wave=='pulse'])

@@ -60,8 +60,8 @@ def bound(r):
     np.testing.assert_allclose([a,s,g,B,B/(T*I)**(1/p)],[r[k] for k in ['a','s','gamma','budget','amplitude']],rtol=3e-12,atol=0)
     x,y=2.5,-1.75
     f=.1*(x*x+y*y)+2*math.sin(.5*x)**2+1.4*math.sin(.65*y)**2+.2*math.sin(.5*(x-y))**2
-    mixed=.1*math.sin(x-y)
-    z=beta*math.hypot(.2*x+math.sin(x)+mixed,.2*y+.91*math.sin(1.3*y)-mixed)
+    coupling=.1*math.sin(x-y)
+    z=beta*math.hypot(.2*x+math.sin(x)+coupling,.2*y+.91*math.sin(1.3*y)-coupling)
     E=d*f+z*z/2
     h=lambda t:-math.expm1(-g*t)
     D=quad(lambda t:h(t)**2,0.,T,epsabs=2e-12,epsrel=2e-12)[0]
@@ -204,12 +204,10 @@ def compare_release(reference, fresh, full, waves):
     old=table(reference,'round2/checks/wave_summary.csv',group)
     new=table(fresh,'round2/checks/wave_summary.csv',group)
     pd.testing.assert_frame_equal(old[flags],new[flags])
-    if len(new)!=28 or new.terminal_switch.sum()!=16:
+    if len(new)!=20 or new.terminal_switch.sum()!=15:
         raise ValueError('Endpoint ranking differs from the published comparison')
     compare('round2/checks/wave_pairs.csv',group+['seed'],
             ['m','end_m','m_tight','end_m_tight'],5e-4 if waves else 1e-10)
-    compare('round2/checks/pulse_summary.csv',['obj','ch'],
-            ['m','m_pre','m_active','m_post','end_m'],5e-4 if waves else 1e-10)
     if full:
         solver='experiments/additions/complexity_20261030/results/'
         compare(solver+'fixed_results.csv',['model','condition','T','tight'],['A','upper'],1e-6)
